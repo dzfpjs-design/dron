@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>无人机三维投影</title>
+    <script type="module" crossorigin src="/assets/index-BjUfPj-9.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-C_6BbgER.css">
+  </head>
+  <body>
+    <div id="file-protocol-help" hidden>
+      <style>
+        #file-protocol-help {
+          position: fixed;
+          inset: 0;
+          z-index: 2147483647;
+          box-sizing: border-box;
+          margin: 0;
+          padding: 48px 28px 32px;
+          background: #141414;
+          color: #f3f1eb;
+          font: 16px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+          overflow: auto;
+        }
+        #file-protocol-help h1 { font-size: 22px; font-weight: 650; margin: 0 0 16px; }
+        #file-protocol-help ol { padding-left: 1.3em; }
+        #file-protocol-help li { margin: 8px 0; }
+        #file-protocol-help code {
+          font-family: ui-monospace, Consolas, monospace;
+          background: #2a2a2a;
+          padding: 1px 6px;
+          border-radius: 4px;
+        }
+        #file-protocol-help p { margin: 12px 0; }
+      </style>
+      <h1>请不要直接打开这个网页</h1>
+      <p>模型和录像需要先启动本地播放服务。直接打开 <code>index.html</code> 时，浏览器会拦截脚本和数据，所以你会看到页面外壳，但三维模型和录像都不会出现。</p>
+      <ol>
+        <li>关掉这个窗口，回到解压后的文件夹（上一级，能看到 <code>Open-Windows.bat</code> 的那一层）。</li>
+        <li>Windows：双击 <code>Open-Windows.bat</code>。Mac：双击 <code>Open-Mac.command</code>。</li>
+        <li>等它自动打开浏览器，地址栏应是 <code>http://127.0.0.1:...</code>，不要再打开 <code>dist</code> 里的 html。</li>
+        <li>不要关闭弹出的黑色命令窗口或终端。</li>
+      </ol>
+      <p>若已经运行了启动脚本，请改用它打印的本地网址，不要继续停留在这个文件页面。</p>
+    </div>
+
+    <div id="app">
+      <header>
+        <div>
+          <strong>后台显示</strong>
+          <span id="banner" class="banner" hidden></span>
+          <a id="header-live" class="header-live-btn" href="http://127.0.0.1:47401/" target="_blank" rel="noopener">打开现场接入</a>
+        </div>
+        <div class="header-meta" id="clock">—</div>
+      </header>
+      <div id="stage">
+        <canvas id="view"></canvas>
+        <video id="fusion-video" muted playsinline></video>
+        <img id="inset" alt="当前模拟帧" hidden />
+        <div id="overlay-note" hidden></div>
+        <div id="live-monitor" hidden>
+          <div class="monitor-head">
+            <p id="live-compact-status">尚未连接现场</p>
+          </div>
+          <div id="live-monitor-grid" class="monitor-grid"></div>
+        </div>
+      </div>
+      <aside>
+        <section class="product" id="product-panel">
+          <h2>现场与资料</h2>
+          <div class="mode-switch" role="tablist">
+            <button type="button" id="mode-live" class="active">现场监视</button>
+            <button type="button" id="mode-offline">离线回放</button>
+          </div>
+          <p class="hint" id="live-entry-hint">现场接入是单独的一页。先在现场电脑连上画面，再把地址粘贴到「连接现场」。</p>
+          <div id="product-offline" hidden>
+            <h3>三维场景</h3>
+            <div class="row">
+              <button type="button" id="prod-sample">打开示例场景</button>
+            </div>
+            <label>OSGB 目录或 metadata.xml 路径
+              <input id="osgb-path" type="text" spellcheck="false" placeholder="/路径/到/OSGB" />
+            </label>
+            <div class="row">
+              <button type="button" id="osgb-inspect">读取坐标系</button>
+              <button type="button" id="osgb-import">导入并转换</button>
+            </div>
+            <label>主级别
+              <select id="osgb-lod">
+                <option value="18" selected>L18（推荐，缺块用 L17 补）</option>
+                <option value="17">L17</option>
+                <option value="16">L16</option>
+              </select>
+            </label>
+            <div class="progress" id="osgb-progress-wrap" hidden>
+              <div class="progress-bar" id="osgb-progress-bar"></div>
+            </div>
+            <p class="hint" id="osgb-progress-text"></p>
+            <label>已转换缓存
+              <select id="osgb-caches"><option value="">（还没有缓存）</option></select>
+            </label>
+            <div class="row">
+              <button type="button" id="osgb-open-cache">打开缓存</button>
+            </div>
+            <label class="file">或选择本地 GLB 缓存<input id="prod-cache-glb" type="file" accept=".glb,.gltf" /></label>
+            <pre id="osgb-status">尚未导入新的 OSGB。当前可先打开示例场景。</pre>
+            <h3>录像与轨迹</h3>
+            <label class="file">无人机视频<input id="prod-video" type="file" accept="video/mp4,video/*" /></label>
+            <label class="file">轨迹 / 遥测 CSV（可多选）<input id="prod-csv" type="file" accept=".csv,text/csv" multiple /></label>
+            <label class="file">相机内参 XLSX<input id="prod-xlsx" type="file" accept=".xlsx" /></label>
+            <p class="hint">支持现有可读遥测表头（GPS / 机身 / 云台 / 授时）。时间按整秒日志对齐，精度大约 ±1 秒。内参会按实际视频分辨率缩放。也可以加载其它结构相同的文件。</p>
+          </div>
+          <div id="product-live">
+            <label>现场地址
+              <input id="ingest-base-url" type="text" spellcheck="false" placeholder="粘贴现场发来的地址，例如 http://192.168.0.101:47401" />
+            </label>
+            <details id="token-disclosure" class="token-disclosure">
+              <summary>需要访问令牌时填写</summary>
+              <label>访问令牌
+                <input id="ingest-token" type="password" autocomplete="off" spellcheck="false" />
+              </label>
+            </details>
+            <div class="row live-connect-row">
+              <button type="button" class="btn-primary" id="live-apply-ingest">连接现场</button>
+            </div>
+            <p class="hint" id="live-ingest-origin-label">把现场接入页上「把这个地址发给后台」的地址粘贴到上面。</p>
+            <p id="live-feedback" class="live-feedback" role="status" aria-live="polite">尚未连接现场。</p>
+            <p class="live-compact" id="live-compact-side">尚未连接。</p>
+            <div class="row live-actions">
+              <button type="button" class="btn-primary" id="live-start-proj">开始投影</button>
+              <button type="button" class="btn-secondary" id="live-stop-proj">停止投影</button>
+              <button type="button" class="btn-ghost" id="live-disconnect">断开</button>
+            </div>
+            <p class="hint" id="live-takeoff-hint">连接后，场景下方的监视条会列出当前接入的画面。点某一路可打开或关闭投影。识别到起飞后，已打开的路会自动投影。</p>
+            <p><a id="live-open-config" class="text-link" href="http://127.0.0.1:47401/" target="_blank" rel="noopener">打开现场接入</a></p>
+            <details class="fold" id="live-diagnostics">
+              <summary>遥测与诊断</summary>
+              <pre id="live-status">未连接。没有在真实飞机或遥控器上验证。</pre>
+              <div id="live-channel-status"></div>
+            </details>
+            <div id="live-watch" class="live-watch" hidden>
+              <h3>显示哪些路</h3>
+              <p class="hint" id="live-watch-hint"></p>
+              <div id="live-watch-list"></div>
+            </div>
+            <div id="live-texture-host" hidden></div>
+          </div>
+          <p class="hint" id="product-disclaimer">投影使用数据集 SRS 和遥测，默认平移和航向改正为零。左右岸和垂直基准尚未配准，不能当作测量成果。</p>
+        </section>
+        <details class="scene-tools" id="scene-tools">
+          <summary>播放、投影与校准</summary>
+        <section>
+          <h2>播放</h2>
+          <div class="row">
+            <button id="play" type="button">播放</button>
+            <button id="stop" type="button">停在当前帧</button>
+          </div>
+          <label>录像时间 <span id="time-read">0.00 s</span>
+            <input id="time" type="range" min="0" max="8" step="0.01" value="0" />
+          </label>
+          <label>时间偏移 <span id="offset-read">0.00 s</span>
+            <input id="offset" type="range" min="-5" max="5" step="0.01" value="0" />
+          </label>
+          <p class="hint">姿态只由「录像时间 + 偏移」决定。向前或向后拖动到同一时刻，结果相同。</p>
+        </section>
+        <section>
+          <h2>投影</h2>
+          <label class="check"><input id="proj" type="checkbox" checked /> 显示投影</label>
+          <label class="check"><input id="map-lock" type="checkbox" checked /> 锁定俯视（脚印居中、不绕飞）</label>
+          <label class="check"><input id="traj" type="checkbox" /> 轨迹</label>
+          <label class="check"><input id="drone" type="checkbox" /> 无人机</label>
+          <label class="check"><input id="frustum" type="checkbox" /> 视锥</label>
+          <label class="check"><input id="edge" type="checkbox" /> 投影覆盖边界</label>
+          <label class="check"><input id="follow" type="checkbox" /> 跟随无人机</label>
+          <label class="check"><input id="diag" type="checkbox" /> 诊断图案（不替换模拟录像）</label>
+          <label class="check"><input id="fiducials" type="checkbox" checked /> 模拟标靶（非现场设施）</label>
+          <label>不透明度 <span id="opacity-read">0.86</span>
+            <input id="opacity" type="range" min="0" max="1" step="0.01" value="0.86" />
+          </label>
+          <label>遮挡偏差 <span id="bias-read">0.25 m</span>
+            <input id="bias" type="range" min="0.02" max="1.5" step="0.01" value="0.25" />
+          </label>
+          <p class="hint">偏差是深度比较容差，用来压自遮挡斑点，不是标定，也不是激光斜距。</p>
+        </section>
+        <section>
+          <h2>校准</h2>
+          <div class="grid">
+            <label>Δ东<input id="dx" type="number" step="0.1" value="0" /></label>
+            <label>Δ上<input id="dy" type="number" step="0.1" value="0" /></label>
+            <label>Δ南<input id="dz" type="number" step="0.1" value="0" /></label>
+            <label>Δ航向<input id="dyaw" type="number" step="0.1" value="0" /></label>
+            <label>Δ俯仰<input id="dpitch" type="number" step="0.1" value="0" /></label>
+            <label>Δ横滚<input id="droll" type="number" step="0.1" value="0" /></label>
+          </div>
+          <button id="reset-cal" type="button">校准回零</button>
+          <p class="hint">平移单位是米，沿场景坐标：东、上、南。角度是度，加在插值之后。默认保持为零，不是已经解算的配准。</p>
+        </section>
+        <section>
+          <h2>状态</h2>
+          <pre id="pose">—</pre>
+          <p id="warn" class="warn"></p>
+        </section>
+        </details>
+        <details class="advanced" id="legacy-data-panels">
+          <summary>高级与调试</summary>
+        <section>
+          <h2>其它数据入口</h2>
+        <section>
+          <div class="row">
+            <button id="load-laian" type="button">加载来安样本</button>
+            <button id="load-synthetic" type="button">加载模拟场景</button>
+          </div>
+          <label class="file">导入 GLB / OBJ<input id="file-scene" type="file" accept=".glb,.gltf,.obj" /></label>
+          <label class="file">导入来安 ZIP<input id="file-zip" type="file" accept=".zip" /></label>
+          <label class="file">导入轨迹 CSV / JSON<input id="file-traj" type="file" accept=".csv,.json,.txt" /></label>
+          <label class="file">导入帧序列清单<input id="file-manifest" type="file" accept=".json" /></label>
+          <label class="file">导入 MP4（关键帧拖动）<input id="file-mp4" type="file" accept="video/mp4,video/webm" /></label>
+          <img id="preview" alt="" hidden />
+          <pre id="meta"></pre>
+        </section>
+        <section>
+          <h2>河道数据集</h2>
+          <p class="hint">真实高斯文件不在本机。下面的网格是抽样包围盒里的测试河槽，原点是航迹质心的试算值。航向用地面航迹角，不是镜头光轴。</p>
+          <button id="load-river-test" type="button">加载河道估计网格</button>
+          <label class="file">GPS / 机身 / 云台 / 授时 CSV<input id="file-river-csv" type="file" accept=".csv,text/csv" multiple /></label>
+          <label class="file">C640-SE 内参表 xlsx<input id="file-intrinsics" type="file" accept=".xlsx" /></label>
+          <label>时间偏移（秒，显式）<span id="river-offset-read">0</span>
+            <input id="river-offset" type="range" min="-5" max="5" step="0.5" value="0" />
+          </label>
+          <label class="check"><input id="river-intra" type="checkbox" /> 按估算飞控时钟做秒内插值（仍不是曝光）</label>
+          <div class="row">
+            <button id="river-export" type="button">导出校准配置</button>
+            <label class="file">导入配置<input id="river-import" type="file" accept=".json,application/json" /></label>
+          </div>
+          <pre id="river-status">尚未载入河道遥测。</pre>
+        </section>
+        <section>
+          <h2>真实融合</h2>
+          <p class="hint">录像投在网格上，小窗只作像素对照。网格保持文件坐标。GPS 质心只是轨迹零点的初始猜测。光轴是估计值，不是云台 raw ZYX。配准误差未知。</p>
+          <button id="fusion-bundled" type="button">改用旧的 1 米高度场</button>
+          <button id="fusion-preset" type="button">加载本机预设或原片</button>
+          <img id="fusion-preview" alt="高度场俯视颜色，不是录像帧" hidden />
+          <label class="file">网格 GLB，不限代理<input id="fusion-mesh" type="file" accept=".glb,.gltf" /></label>
+          <label class="file">录像，不限代理<input id="fusion-video-file" type="file" accept="video/mp4,video/*" /></label>
+          <label>文件轴向假设
+            <select id="fusion-axis">
+              <option value="file_y_up_z_south">Y 上、Z 向南</option>
+              <option value="file_y_up_z_north">Y 上、Z 向北</option>
+              <option value="file_z_up_x_east">Z 上、X 向东</option>
+            </select>
+          </label>
+          <label>估计光轴
+            <select id="fusion-optical">
+              <option value="estimated_nadir_body_yaw">下视，航向用机身偏航</option>
+              <option value="estimated_nadir_course">下视，航向用地速方向</option>
+              <option value="level_course">水平，通常照不到地面</option>
+            </select>
+          </label>
+          <div class="grid">
+            <label>tx<input id="fus-tx" type="number" step="1" value="0" /></label>
+            <label>ty<input id="fus-ty" type="number" step="1" value="0" /></label>
+            <label>tz<input id="fus-tz" type="number" step="1" value="0" /></label>
+            <label>转航向<input id="fus-yaw" type="number" step="1" value="0" /></label>
+            <label>转俯仰<input id="fus-pitch" type="number" step="1" value="0" /></label>
+            <label>转横滚<input id="fus-roll" type="number" step="1" value="0" /></label>
+            <label>尺度<input id="fus-scale" type="number" step="0.01" value="1" /></label>
+            <label>高程偏移<input id="fus-elev" type="number" step="1" value="0" /></label>
+            <label>安装航向<input id="fus-myaw" type="number" step="1" value="0" /></label>
+            <label>安装俯仰<input id="fus-mpitch" type="number" step="1" value="0" /></label>
+            <label>安装横滚<input id="fus-mroll" type="number" step="1" value="0" /></label>
+            <label>fx<input id="fus-fx" type="number" step="0.1" value="2879.706895" /></label>
+            <label>fy<input id="fus-fy" type="number" step="0.1" value="2888.000904" /></label>
+            <label>cx<input id="fus-cx" type="number" step="0.1" value="1979.306373" /></label>
+            <label>cy<input id="fus-cy" type="number" step="0.1" value="1495.179029" /></label>
+            <label>k1<input id="fus-k1" type="number" step="0.0001" value="0.1408017" /></label>
+            <label>k2<input id="fus-k2" type="number" step="0.0001" value="-0.41671872" /></label>
+          </div>
+          <label class="check"><input id="fus-dist" type="checkbox" checked /> 表内畸变（未证实，可关）</label>
+          <label class="check"><input id="fus-proj" type="checkbox" checked /> 投射到网格</label>
+          <div class="row">
+            <button id="fusion-apply" type="button">按估计重新投影</button>
+            <button id="fusion-save" type="button">保存融合配置</button>
+          </div>
+          <label class="file">导入融合配置<input id="fusion-load" type="file" accept=".json,application/json" /></label>
+          <p class="hint">一对对照点只改平移。旋转、尺度和安装角仍然没有唯一解。</p>
+          <div class="grid">
+            <label>网格 x<input id="cp-mx" type="number" step="1" value="0" /></label>
+            <label>网格 y<input id="cp-my" type="number" step="1" value="0" /></label>
+            <label>网格 z<input id="cp-mz" type="number" step="1" value="0" /></label>
+            <label>轨迹 x<input id="cp-tx" type="number" step="1" value="0" /></label>
+            <label>轨迹 y<input id="cp-ty" type="number" step="1" value="0" /></label>
+            <label>轨迹 z<input id="cp-tz" type="number" step="1" value="0" /></label>
+          </div>
+          <button id="fusion-pair" type="button">用这一对设平移</button>
+          <pre id="fusion-status">尚未融合。</pre>
+        </section>
+        <section>
+          <h2>相机估计</h2>
+          <p id="camera-note" class="hint"></p>
+          <label>模型
+            <select id="camera-preset">
+              <option value="wide-demo">广角 83.4° · 演示分辨率（默认）</option>
+              <option value="wide-full">广角 83.4° · 4000×3000 估计</option>
+              <option value="zoom-short">变焦短焦端 24.1° 估计（不匹配当前模拟录像）</option>
+              <option value="zoom-long">变焦长焦端 7.3° 估计（不匹配当前模拟录像）</option>
+            </select>
+          </label>
+          <div class="grid">
+            <label>fx<input id="fx" type="number" step="0.1" /></label>
+            <label>fy<input id="fy" type="number" step="0.1" /></label>
+            <label>cx<input id="cx" type="number" step="0.1" /></label>
+            <label>cy<input id="cy" type="number" step="0.1" /></label>
+          </div>
+          <p class="hint">主点按图像中心估计，正方形像素。没有填入畸变系数，因为彩页没有标定值，不能把 0 写成实测。</p>
+        </section>
+        <section>
+          <h2>调试</h2>
+          <button id="self-test" type="button">运行遮挡与重投影自检</button>
+          <pre id="log"></pre>
+        </section>
+        </details>
+      </aside>
+    </div>
+      <script>
+      (function () {
+        if (location.protocol !== "file:") return;
+        var help = document.getElementById("file-protocol-help");
+        var app = document.getElementById("app");
+        if (help) {
+          help.hidden = false;
+          help.removeAttribute("hidden");
+        }
+        if (app) app.setAttribute("hidden", "hidden");
+        document.title = "请先运行 Open-Windows.bat 或 Open-Mac.command";
+      })();
+    </script>
+  </body>
+</html>

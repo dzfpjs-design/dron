@@ -1,0 +1,70 @@
+{
+  "name": "drone-video-projector",
+  "version": "0.1.2",
+  "private": true,
+  "description": "无人机录像向地理配准三维网格的本地投影原型",
+  "main": "electron/main.cjs",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 47321 --strictPort",
+    "build": "vite build",
+    "test": "vitest run",
+    "preview": "vite preview --host 127.0.0.1 --port 47321 --strictPort",
+    "start": "electron electron/main.cjs",
+    "pack:win": "electron-builder --win zip --x64 && python3 scripts/verify-win-exe.py",
+    "pack:linux": "electron-builder --linux zip --x64",
+    "postinstall": "node scripts/copy-draco.mjs",
+    "import:laian": "node scripts/import-laian.mjs",
+    "generate": "node scripts/generate-demo.mjs",
+    "evidence": "node scripts/capture-evidence.mjs"
+  },
+  "build": {
+    "appId": "local.dronevideo.projector",
+    "productName": "DroneVideoProjector",
+    "asar": true,
+    "afterPack": "scripts/restore-win-exe.cjs",
+    "electronLanguages": ["en-US", "zh-CN"],
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "signAndEditExecutable": false
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    }
+  },
+  "dependencies": {
+    "jszip": "3.10.1",
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.170.0",
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8",
+    "puppeteer-core": "23.11.1",
+    "typescript": "5.7.2",
+    "vite": "6.0.6",
+    "vitest": "2.1.8"
+  }
+}

@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>现场接入</title>
+    <link rel="stylesheet" href="/live-ingest.css?v=live-field-20261130p" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="chrome">
+        <div class="chrome-brand">
+          <p class="eyebrow">飞行现场</p>
+          <h1>现场接入</h1>
+        </div>
+        <p class="chrome-status" id="chrome-status" aria-live="polite">尚未接入画面</p>
+        <a class="text-link" id="open-player" href="http://127.0.0.1:47371/?v=live-ops-20261130p">打开后台显示</a>
+      </header>
+
+      <div class="workspace">
+        <nav class="side-nav" aria-label="现场接入分区">
+          <button type="button" class="nav-item is-active" data-pane="status">当前状态</button>
+          <button type="button" class="nav-item" data-pane="aircraft">无人机列表</button>
+          <button type="button" class="nav-item" data-pane="share">发给后台</button>
+          <button type="button" class="nav-item" data-pane="advanced">高级设置</button>
+        </nav>
+
+        <main class="pane-host">
+          <section class="pane is-active" id="pane-status" data-pane="status">
+            <div class="hero" id="hero" aria-live="polite">
+              <p class="hero-kicker">当前状态</p>
+              <h2 class="hero-title" id="hero-title">尚未接入画面</h2>
+              <p class="hero-sub" id="hero-sub">先用演示画面走通从现场到后台的流程。演示不是真实飞机，也不能代替实际飞行设备。</p>
+              <div class="hero-actions">
+                <button type="button" class="btn-primary" id="demo-trial">用演示画面试一下</button>
+                <button type="button" class="btn-ghost" id="stop-demo" hidden>停止演示</button>
+              </div>
+              <p id="live-feedback" class="callout" data-live-feedback role="status">还没有画面。点「用演示画面试一下」，或到左侧「无人机列表」加入飞机。</p>
+            </div>
+
+            <section class="preview-block" id="preview-section" hidden>
+              <div class="preview-head">
+                <h2>正在接入的画面</h2>
+                <p class="quiet" id="preview-caption"></p>
+              </div>
+              <div class="preview-grid" id="preview-grid"></div>
+            </section>
+          </section>
+
+          <section class="pane" id="pane-aircraft" data-pane="aircraft" hidden>
+            <h2 class="pane-title">无人机列表</h2>
+            <p id="live-aircraft-feedback" class="callout" data-live-feedback role="status" hidden></p>
+
+            <div id="aircraft-list-view" hidden>
+              <p class="fold-lead">已经加入的飞机。点「接入这些飞机」开始拉流。演示画面不算作真机。</p>
+              <div id="aircraft-list" class="aircraft-list"></div>
+              <div class="hero-actions">
+                <button type="button" class="btn-primary" id="live-test">接入这些飞机</button>
+                <button type="button" class="btn-secondary" id="add-another-drone">添加另一架</button>
+                <button type="button" class="btn-ghost" id="live-save-config">保存配置</button>
+              </div>
+            </div>
+
+            <div id="aircraft-chooser" hidden>
+              <p class="hero-title wiz-title">如何加入一架飞机</p>
+              <p class="fold-lead">请先选择一种方式。不会在打开这一栏时自动查找。</p>
+              <div class="choice-row">
+                <button type="button" class="choice-card" id="choose-auto">
+                  <h3>自动搜索</h3>
+                  <p>在这台现场电脑的局域网里查找可加入的对象。这是本机局域网探测（常见视频端口、ONVIF、MAVLink 心跳），不是某个飞机制造商的云端查询，也没有统一的云播放地址。</p>
+                </button>
+                <button type="button" class="choice-card" id="choose-manual">
+                  <h3>手动填入</h3>
+                  <p>按步骤填写名称、视频（RTSP 拉流或 RTMP 推流）和位置信息。视频和位置是分开的两路，可以只接其中一路。请向现场或接口文档要实际地址，不要填写猜测的云端播放地址。</p>
+                </button>
+              </div>
+              <div class="hero-actions">
+                <button type="button" class="btn-ghost" id="choose-back-list" hidden>返回列表</button>
+              </div>
+            </div>
+
+            <div id="aircraft-wizard" hidden>
+              <div id="wiz-scan">
+                <p class="hero-title wiz-title" id="wiz-scan-title">正在查找局域网中的无人机…</p>
+                <p class="fold-lead" id="wiz-scan-note">这是本机局域网查找（常见视频端口、ONVIF、MAVLink 心跳），不是某个飞机制造商的云端查询，也没有统一的云播放地址。</p>
+                <div class="progress" id="wiz-progress-wrap"><div class="progress-bar" id="wiz-progress-bar"></div></div>
+                <p class="quiet" id="wiz-scan-detail"></p>
+                <div class="hero-actions">
+                  <button type="button" class="btn-ghost" id="wiz-cancel-scan">停止查找并返回</button>
+                </div>
+              </div>
+              <div id="wiz-results" hidden>
+                <p class="hero-title wiz-title">找到了这些对象</p>
+                <p class="fold-lead">以下是局域网里实际探测到的服务，需要你确认后再加入。请点「一键加入」放进列表。</p>
+                <div id="wiz-result-list" class="discover-list"></div>
+                <div class="hero-actions">
+                  <button type="button" class="btn-primary" id="wiz-join-all" hidden>全部加入</button>
+                  <button type="button" class="btn-secondary" id="wiz-rescan">重新查找</button>
+                  <button type="button" class="btn-ghost" id="wiz-manual-from-results">改为手动填入</button>
+                  <button type="button" class="btn-ghost" id="wiz-back-from-results">返回选择方式</button>
+                </div>
+              </div>
+              <div id="wiz-empty" hidden>
+                <p class="hero-title wiz-title">没有在局域网里找到无人机</p>
+                <p class="fold-lead" id="wiz-empty-note">已经查过这台现场电脑所在的局域网，没有发现可加入的视频或位置服务。这不是厂商云端查询。接下来可以按步骤手动填写。</p>
+                <div class="hero-actions">
+                  <button type="button" class="btn-primary" id="wiz-start-manual">按步骤手动填入</button>
+                  <button type="button" class="btn-secondary" id="wiz-rescan-empty">重新查找</button>
+                  <button type="button" class="btn-ghost" id="wiz-back-from-empty">返回选择方式</button>
+                </div>
+              </div>
+              <div id="wiz-manual" hidden>
+                <p class="quiet" id="wiz-step-label">第 1 步，共 4 步</p>
+                <div class="wiz-step" data-step="name">
+                  <p class="hero-title wiz-title">先给这架飞机起个名字</p>
+                  <label>名称<input id="wiz-name" type="text" value="无人机 1" /></label>
+                </div>
+                <div class="wiz-step" data-step="video" hidden>
+                  <p class="hero-title wiz-title">选择视频接入方式</p>
+                  <p class="fold-lead">视频和位置信息分开接入，可以只接其中一路。</p>
+                  <div class="choice-row mode-row">
+                    <button type="button" class="choice-card mode-card is-selected" id="wiz-video-rtsp" data-video-kind="rtsp-pull">
+                      <h3>RTSP 拉流</h3>
+                      <p>现场已给出可拉取的 RTSP 地址时用这个。接入程序会去拉这路画面。</p>
+                    </button>
+                    <button type="button" class="choice-card mode-card" id="wiz-video-rtmp" data-video-kind="rtmp-push">
+                      <h3>RTMP 推流</h3>
+                      <p>地面站或转流软件往这台现场电脑推流时用这个。页面会给出可复制的推流地址。</p>
+                    </button>
+                  </div>
+                  <div id="wiz-rtsp-fields">
+                    <label>视频地址<input id="wiz-video" type="text" spellcheck="false" placeholder="例如 rtsp://主机:554/路径" /></label>
+                    <p class="help">请填写现场实际给出的 RTSP 地址，不要填写猜测的云端播放地址。</p>
+                  </div>
+                  <div id="wiz-rtmp-fields" hidden>
+                    <label>推流地址
+                      <input id="wiz-rtmp-url" class="push-url" type="text" spellcheck="false" readonly />
+                    </label>
+                    <div class="hero-actions">
+                      <button type="button" class="btn-secondary" id="wiz-copy-rtmp">复制推流地址</button>
+                    </div>
+                    <p class="help" id="wiz-rtmp-help">把地面站或转流软件的推流目标设成上面这一条。本机在 1935 端口接收后，会转成 RTSP 给接入程序拉取。如果还没有开始推流，接入时会显示「正在等待推流」，这不是服务器故障。</p>
+                    <input type="hidden" id="wiz-rtmp-path" value="" />
+                  </div>
+                  <label class="check"><input id="wiz-skip-video" type="checkbox" /> 这一路先不接视频，只接位置信息</label>
+                </div>
+                <div class="wiz-step" data-step="telemetry" hidden>
+                  <p class="hero-title wiz-title">接入位置和姿态信息</p>
+                  <p class="fold-lead">位置信息与视频分开填写。可以只接位置、只接视频，或两路一起接。</p>
+                  <label>遥测方式
+                    <select id="wiz-telem-kind">
+                      <option value="none">暂不接入位置信息</option>
+                      <option value="mavlink-udp">MAVLink UDP</option>
+                      <option value="mavlink-tcp">MAVLink TCP</option>
+                      <option value="json-lines">JSON 行</option>
+                      <option value="http-json">按网址定期读取 JSON</option>
+                    </select>
+                  </label>
+                  <div id="wiz-telem-net" class="grid-2" hidden>
+                    <label>遥测主机<input id="wiz-telem-host" type="text" value="127.0.0.1" /></label>
+                    <label>遥测端口<input id="wiz-telem-port" type="number" value="14550" /></label>
+                  </div>
+                  <div id="wiz-telem-url-wrap" hidden>
+                    <label>遥测网址<input id="wiz-telem-url" type="text" spellcheck="false" placeholder="例如 http://主机/pose.json" /></label>
+                  </div>
+                  <p class="help" id="wiz-telem-help">若暂时不接位置信息，可选择「暂不接入」。需要接入时，向地面站或飞控要实际地址。14550 只是常见示例端口，请以地面站或飞控的实际设置为准。</p>
+                </div>
+                <div class="wiz-step" data-step="confirm" hidden>
+                  <p class="hero-title wiz-title">确认并加入列表</p>
+                  <pre class="wiz-summary" id="wiz-summary"></pre>
+                </div>
+                <p class="callout" id="wiz-manual-feedback" hidden></p>
+                <div class="hero-actions">
+                  <button type="button" class="btn-ghost" id="wiz-back">上一步</button>
+                  <button type="button" class="btn-primary" id="wiz-next">下一步</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="live-channels" hidden></div>
+            <button type="button" id="add-drone" hidden>添加一路无人机</button>
+          </section>
+
+          <section class="pane" id="pane-share" data-pane="share" hidden>
+            <section class="share" id="share-card">
+              <div class="share-copy">
+                <h2>把这个地址发给后台</h2>
+                <p class="share-help">办公室电脑的播放器里粘贴这个地址，就能看到这里接入的画面。若现场有多块网卡，优先发正在使用的那一条。</p>
+                <p class="share-url" id="share-url">http://127.0.0.1:47401/</p>
+                <p class="share-alt" id="share-alt"></p>
+              </div>
+              <button type="button" class="btn-secondary" id="copy-share">复制地址</button>
+            </section>
+            <p id="live-share-feedback" class="callout" data-live-feedback role="status" hidden></p>
+          </section>
+
+          <section class="pane" id="pane-advanced" data-pane="advanced" hidden>
+            <h2 class="pane-title">高级设置</h2>
+            <p class="fold-lead">多数时候不必改这里。若后台连接时被要求填写令牌，再在这里设置并告知对方。</p>
+            <label>访问令牌（可选）
+              <input id="ingest-token" type="password" autocomplete="off" spellcheck="false" />
+            </label>
+            <p class="quiet">设置后，配置、连接、状态和视频流都需要同一令牌。没有设置时不必填写。</p>
+            <div id="listen-details" class="listen-details"></div>
+          </section>
+        </main>
+      </div>
+    </div>
+    <script src="/live-ingest.js?v=live-field-20261130p"></script>
+  </body>
+</html>

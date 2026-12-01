@@ -1,0 +1,7 @@
+{
+  "mesh": "/path/to/your/mesh.glb",
+  "video": "/path/to/your/video.mp4",
+  "osgb_dir": "/path/to/your/osgb",
+  "csv_dir": "/path/to/your/telemetry-csv",
+  "xlsx": "/path/to/your/camera-intrinsics.xlsx"
+}
